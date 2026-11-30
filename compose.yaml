@@ -1,0 +1,23 @@
+services:
+  kirana-sakhi:
+    build: .
+    ports:
+      - "127.0.0.1:4183:4183"
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      KIRANA_HOST: 0.0.0.0
+      KIRANA_PORT: 4183
+      KIRANA_DB_PATH: /app/data/shop.sqlite
+    volumes:
+      - "${KIRANA_DB_STORAGE:-kirana-data}:/app/data"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4183/healthz').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  kirana-data:
+

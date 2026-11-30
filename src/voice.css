@@ -1,0 +1,31 @@
+.voice-command { min-width: 0; margin: 0 0 18px; overflow-wrap: anywhere; }
+.voice-command-title { display: flex; align-items: center; gap: 12px; }
+.voice-command form { display: grid; gap: 8px; margin-top: 12px; }
+.voice-command #dictation-help p { margin: 0 0 5px; }
+.wispr-setup { font-size: .9rem; }
+.wispr-setup summary { cursor: pointer; width: fit-content; padding: 4px 0; }
+.wispr-setup a { text-decoration: underline; }
+.voice-command form > label { font-weight: 680; }
+.voice-command textarea, .voice-command select {
+  width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid #9bac97; border-radius: 8px;
+  font: inherit; font-size: 1rem; color: #223e32; background: #fffdf5;
+}
+.voice-command textarea { resize: vertical; min-height: 84px; }
+.voice-command textarea:focus-visible { outline: 2px solid #174c3c; outline-offset: 2px; }
+.voice-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; margin: 4px 0; }
+.voice-actions button:disabled, .voice-choices button:disabled { opacity: .6; cursor: default; }
+.voice-command .voice-caption, .voice-transcript { margin: 12px 0; }
+.voice-caption { background: #fffaf0; border-left: 3px solid #668472; padding: 9px 12px; border-radius: 4px; }
+.voice-command .voice-caption { min-height: 40px; color: #214c3c; font-weight: 650; }
+.voice-caption-label { display: block; margin-bottom: 2px; font-size: .88rem; }
+.voice-examples { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 10px 0; font-size: .875rem; }
+.voice-examples strong { margin-inline-end: 4px; }
+.voice-choices { display: grid; gap: 8px; padding-inline-start: 25px; }
+.voice-choices button { text-align: start; }
+.voice-preferences { border-top: 1px solid #c4d3be; margin-top: 12px; padding-top: 9px; }
+.voice-preferences label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
+.voice-choice { flex-direction: column; align-items: start !important; }
+@media (max-width: 700px) {
+  .voice-examples { display: grid; }
+}
+

@@ -1,0 +1,30 @@
+{
+  "name": "kirana-sakhi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5182 --strictPort",
+    "check": "tsc --noEmit",
+    "test": "node --test server/*.test.mjs",
+    "build": "npm run check && vite build && node scripts/build-sw.mjs",
+    "start": "node server/start.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4183 --strictPort"
+  },
+  "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "^5.2.0",
+    "@fontsource-variable/noto-sans-devanagari": "^5.2.0",
+    "@fontsource-variable/dm-sans": "^5.2.0",
+    "gsap": "^3.13.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}

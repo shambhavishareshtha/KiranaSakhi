@@ -1,0 +1,13 @@
+.git
+.env*
+data
+**/*.sqlite*
+**/*.db
+**/*.db-*
+node_modules
+dist
+review
+output
+submission
+tmp
+
