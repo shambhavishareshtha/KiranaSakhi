@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { openStore } from './store.mjs'
-import { interpret, isCancel, isConfirm } from '../src/voice.mjs'
+import { createReviewGate, interpret, isCancel, isConfirm } from '../src/voice.mjs'
 
 function fixture(t) {
   const store = openStore(':memory:')
@@ -21,6 +21,70 @@ function fixture(t) {
   }
   return { store, actor, save, shop, parse, commit }
 }
+
+test('please add 5kg of rice to the list proposes a purchase', t => {
+  const { parse, shop } = fixture(t)
+  const rice = shop().products.find(product => product.name === 'Rice')
+  const control = parse('please add 5kg of rice to the purchase list')
+  const step = parse('please add 5kg of rice to the list')
+  assert.equal(control.action, 'purchase')
+  assert.equal(step.type, 'proposal', `parser returned ${step.type}`)
+  assert.equal(step.action, 'purchase')
+  assert.deepEqual(step.data, { productId: rice.id, quantity: '5' })
+})
+
+test('purchase wording resolves aliases and preserves the confirmation gate', t => {
+  const { parse, shop, store, actor } = fixture(t)
+  const rice = shop().products.find(product => product.name === 'Rice')
+  for (const command of [
+    'Add 5 kg rice to my shopping list',
+    'Can you put five kilograms of rice on the purchase list?',
+    '5 kilo chawal kharidne ki list mein daal do',
+    'खरीदारी की सूची में पाँच किलो चावल जोड़ दो।',
+    'Please reorder 5kg rice',
+    'I am buying 5 kg of rice',
+    'Can you order 5 kg of chawal?',
+    'Order 5 kg rice for stock',
+    'Put 5 kg of rice on the list to restock',
+  ]) {
+    const proposal = parse(command)
+    assert.equal(proposal.action, 'purchase', command)
+    assert.deepEqual(proposal.data, { productId: rice.id, quantity: '5' }, command)
+    assert.equal(proposal.detail.unit, 'kg', command)
+  }
+  const proposal = parse('please add 5kg of rice to the list')
+  assert.equal(shop().purchases.length, 0)
+  assert.ok(isCancel('Cancel'))
+  assert.equal(shop().purchases.length, 0)
+  assert.ok(isConfirm('Confirm'))
+  const confirmed = { id: randomUUID(), action: proposal.action, data: proposal.data, voice: actor }
+  store.mutate(confirmed)
+  store.mutate(confirmed)
+  assert.equal(shop().purchases.length, 1)
+  assert.equal(shop().products.find(product => product.id === rice.id).stock, rice.stock)
+})
+
+test('missing purchase details or ambiguous stock wording produce clarification', t => {
+  const { parse, shop } = fixture(t)
+  const rice = shop().products.find(product => product.name === 'Rice')
+  assert.equal(parse('Please add rice to the list').key, 'quantity')
+  assert.equal(parse('chawal kharidne ki list mein daal do').key, 'quantity')
+  const unknown = parse('Add 5kg quinoa to the list')
+  assert.equal(unknown.key, 'product')
+  assert.deepEqual(parse('rice', unknown).data, { productId: rice.id, quantity: '5' })
+  for (const command of ['Restock 5kg rice', 'Add 5kg rice', 'Add 5kg rice to stock', 'Order or update stock for 5kg rice']) {
+    const question = parse(command)
+    assert.equal(question.key, 'purchaseOrStock', command)
+    const purchase = parse('purchase list', question)
+    assert.equal(purchase.action, 'purchase')
+    assert.deepEqual(purchase.data, { productId: rice.id, quantity: '5' })
+    const stock = parse('', question, null, 'stock')
+    assert.equal(stock.action, 'stock')
+    assert.deepEqual(stock.data, { productId: rice.id, stock: '5' })
+  }
+  assert.equal(parse('Set stock of rice to 5 kg').action, 'stock')
+  assert.equal(shop().purchases.length, 0)
+})
 
 test('Hindi, Hinglish and English purchase transcripts share the same parser', t => {
   const { parse, shop } = fixture(t)
@@ -76,6 +140,50 @@ test('address numbers and imperative do never fill a missing amount', t => {
   const unresolved = parse('Gupta ke naam ₹350 aur ₹500 credit likh do')
   assert.notEqual(unresolved.type,'proposal')
   assert.equal(parse('Sharma ko credit likh do; Raju absent hai').key,'oneAtATime')
+})
+
+test('new commands replace unconfirmed proposals across sections and subjects', t => {
+  const { parse, shop } = fixture(t)
+  const rice = parse('please add 5kg of rice to the list')
+  const missing = parse('ramesh is absent today', rice)
+  assert.equal(missing.type, 'question')
+  assert.equal(missing.key, 'employee')
+  const attendance = parse('Meena is absent today', rice)
+  assert.equal(attendance.action, 'attendance')
+  assert.equal(attendance.data.employeeId, shop().employees.find(employee => employee.name === 'Meena').id)
+  assert.equal(parse('please add 5kg of rice to the list', attendance).action, 'purchase')
+  assert.equal(parse('How much rice is left?', attendance).key, 'stockQuery')
+  assert.equal(parse('What is the balance for Gupta?', rice).key, 'balance')
+  const sugar = parse('Add 2 kg sugar to the shopping list', rice)
+  assert.equal(sugar.data.productId, shop().products.find(product => product.name === 'Sugar').id)
+  const raju = parse('Mark Raju present today', attendance)
+  assert.equal(raju.data.employeeId, shop().employees.find(employee => employee.name === 'Raju').id)
+  assert.deepEqual(parse('nahi, 3 kilo', rice).data, { ...rice.data, quantity: '3' })
+  assert.equal(parse('book a charge for Sharma', rice).type, 'unrecognized')
+  assert.notEqual(parse('nahi, Ramesh 3 kilo', rice).type, 'proposal')
+  assert.equal(shop().purchases.length, 0)
+  assert.equal(shop().attendance.length, 0)
+})
+
+test('a late interpretation cannot replace a newer result or reopen a cancelled draft', async () => {
+  const gate = createReviewGate()
+  let finishOlder
+  const olderReply = new Promise(resolve => { finishOlder = resolve })
+  let visible
+  const older = gate.start()
+  const settleOlder = olderReply.then(text => {
+    if (gate.accepts(older)) visible = text
+    gate.finish(older)
+  })
+  const newer = gate.start()
+  assert.equal(older.signal.aborted, true)
+  if (gate.accepts(newer)) visible = 'Attendance proposal'
+  finishOlder('Rice purchase proposal')
+  await settleOlder
+  assert.equal(visible, 'Attendance proposal')
+  assert.equal(gate.accepts(newer), true)
+  gate.cancel()
+  assert.equal(gate.accepts(newer), false)
 })
 
 test('corrections only change a proposal and a subject change prevents stale pronouns', t => {

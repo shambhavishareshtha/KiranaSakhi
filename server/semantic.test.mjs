@@ -68,10 +68,10 @@ test('no-key and declined requests make no provider call, errors do not retry, a
   const request = async () => { calls++; throw new Error('offline') }
   const instruction = () => body('Book a charge to the tab for Sharma')
   const disabled = createSemanticInterpreter({}, request)
-  assert.equal((await disabled.review(instruction(), actor, read)).status, 'disabled')
+  assert.equal((await disabled.review(instruction(), actor, read)).status, 'notConfigured')
   const enabled = createSemanticInterpreter({ ...mockEnv, KIRANA_AI_MAX_REQUESTS: '1', KIRANA_AI_MAX_CHARS: '90' }, request, () => now)
   assert.equal((await enabled.review({ ...instruction(), allowSemantic:false }, actor, read)).status, 'disabled')
-  for (const text of ['Haan', 'Cancel', 'Sharma ji ke account mein 350 ka udhaar add karna.']) {
+  for (const text of ['Haan', 'Cancel', 'Sharma ji ke account mein 350 ka udhaar add karna.', 'please add 5kg of rice to the list']) {
     assert.equal((await enabled.review(body(text), actor, read)).status, 'local')
   }
   assert.equal((await enabled.review(body('book '.repeat(40)), actor, read)).status,'invalid')
@@ -82,6 +82,31 @@ test('no-key and declined requests make no provider call, errors do not retry, a
   now += 3600000
   assert.equal((await enabled.review(instruction(), actor, read)).status, 'unavailable')
   assert.equal(calls, 2)
+})
+
+test('redaction preserves purchase vocabulary without exposing private details', t => {
+  const { read } = fixture(t)
+  for (const [text, expected] of [
+    ['please add 5kg of rice to the list', /\blist\b/],
+    ['reorder a refill for Sharma at 12 Neem Lane and add 5kg of rice to the shopping list', /reorder.*refill.*shopping list/],
+  ]) {
+    const { words } = redactForModel(text, read(), null)
+    assert.match(words, expected)
+    assert.match(words, /<number> kg/)
+    assert.doesNotMatch(words, /rice|sharma|neem|lane|\b12\b/i)
+  }
+})
+
+test('Gemini quota, provider failure, and an unclear interpretation are distinct', async t => {
+  const { actor, read } = fixture(t)
+  for (const [response, expected] of [
+    [new Response(null, { status: 429 }), 'limited'],
+    [new Response(null, { status: 503 }), 'unavailable'],
+    [reply({ intent: 'unknown' }), 'unrecognized'],
+  ]) {
+    const engine = createSemanticInterpreter(mockEnv, async () => response)
+    assert.equal((await engine.review(body('Book a charge for Sharma'), actor, read)).status, expected)
+  }
 })
 
 test('a cancelled semantic response is discarded even if the transport resolves', async t => {

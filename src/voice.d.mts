@@ -15,4 +15,10 @@ export type VoiceStep =
 export function interpret(raw: string, shop: Shop, previous?: VoiceStep | null, context?: SubjectContext, selection?: string | null): VoiceStep
 export function isConfirm(raw: string): boolean
 export function isCancel(raw: string): boolean
+export function createReviewGate(): {
+  start(): AbortController
+  cancel(): void
+  accepts(attempt: AbortController): boolean
+  finish(attempt: AbortController): void
+}
 

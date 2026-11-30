@@ -64,7 +64,7 @@ function hold(command: Command | null) {
   } catch { /* The current tab also holds the request in memory. */ }
 }
 
-export function useShop(online: boolean) {
+export function useShop(online: boolean, announceResult: (code: string, action: string) => void) {
   const [shop, setShop] = useState<Shop | null>(null)
   const [pending, setPending] = useState(restore)
   const [busy, setBusy] = useState(false)
@@ -114,6 +114,7 @@ export function useShop(online: boolean) {
         hold(null)
         setPending(null)
         setMessage(body.error)
+        announceResult(body.error, command.action)
         return false
       }
       if (!response.ok || !Array.isArray(body.products)) throw new Error()
@@ -122,9 +123,11 @@ export function useShop(online: boolean) {
       hold(null)
       setPending(null)
       setMessage('saved')
+      announceResult('saved', command.action)
       return true
     } catch {
       setReachable(false)
+      announceResult('uncertain', command.action)
       return false
     } finally {
       locked.current = false

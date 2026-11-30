@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Icon, type IconName } from './icons'
@@ -28,6 +28,7 @@ const areas: [IconName, string, string][] = [
 const marker = [0, 1.23, 2.24, 3.28, 4.46, 5.15]
 const last = marker.length - 1
 const desktopMotion = '(min-width: 960px) and (min-height: 620px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
+const ShopArtwork = memo(ShopScene)
 
 function BeatCopy({ index }: { index: number }) {
   const beat = beats[index]
@@ -128,6 +129,7 @@ export function Home({ onChoose }: { onChoose: (language: Language) => void }) {
   const focusLanguage = useRef(false)
   const timeline = useRef<gsap.core.Timeline | null>(null)
   const [activeBeat, setActiveBeat] = useState(0)
+  const beatRef = useRef(0)
   const [reduced, setReduced] = useState(false)
 
   useLayoutEffect(() => {
@@ -142,9 +144,9 @@ export function Home({ onChoose }: { onChoose: (language: Language) => void }) {
       const time = gsap.timeline({ paused: true, defaults: { ease: 'power1.inOut' } })
       timeline.current = time
       gsap.set(query('.scene-paper'), { y: 32, rotation: -8, transformOrigin: '50% 50%' })
-      gsap.to(query('.scene-light'), { opacity: .72, duration: 3.2, repeat: -1, yoyo: true, ease: 'sine.inOut' })
-
       time.to(query('.scene-shelves'), { x: -14, scale: 1.04, duration: 3.7 }, 0)
+        .to(query('.scene-light'), { opacity: .78, duration: .8 }, .42)
+        .to(query('.scene-light'), { opacity: 1, duration: .85 }, 2.48)
         .to(query('.scene-foreground'), { x: 9, duration: 3.7 }, 0)
         .to(query('.scene-helpers'), { x: -11, y: 3, duration: 1.55 }, .08)
         .to(query('.scene-helpers'), { x: 2, y: -3, duration: 1.8 }, 1.74)
@@ -163,7 +165,7 @@ export function Home({ onChoose }: { onChoose: (language: Language) => void }) {
         .to(query('.scene-speaking'), { opacity: 1, duration: .18 }, 1.87)
         .to(query('.scene-speech'), { autoAlpha: 1, duration: .35 }, 1.79)
         .fromTo(query('.scene-wave path'), { scaleY: .45 }, { scaleY: 1, transformOrigin: '50% 50%', repeat: 2, yoyo: true, stagger: .03, duration: .13, immediateRender: false }, 1.80)
-        .fromTo(query('.scene-wave-path'), { strokeDashoffset: 78 }, { strokeDashoffset: 0, duration: .64, ease: 'none', immediateRender: false }, 1.75)
+        .fromTo(query('.scene-wave-path'), { opacity: 0 }, { opacity: 1, duration: .48, immediateRender: false }, 1.75)
         .fromTo(query('.scene-record'), { x: -50, y: 24 }, { x: 0, y: 0, duration: .45, immediateRender: false }, 1.76)
         .to(query('.scene-paper'), { x: (index) => [165, -99, -68][index], y: (index) => [170, 197, 310][index], scale: .28, stagger: .06, duration: .59 }, 2.61)
         .to(query('.scene-speech'), { autoAlpha: 0, duration: .45 }, 2.68)
@@ -178,27 +180,29 @@ export function Home({ onChoose }: { onChoose: (language: Language) => void }) {
       if (!conditions.desktop) {
         return () => { timeline.current = null }
       }
+      time.eventCallback('onUpdate', () => {
+        const position = time.time()
+        const beat = marker.reduce((current, point, index) => position >= point - .36 ? index : current, 0)
+        if (beat !== beatRef.current) {
+          beatRef.current = beat
+          setActiveBeat(beat)
+        }
+      })
       const trigger = ScrollTrigger.create({
         trigger: story,
         start: () => `top top+=${Number.parseFloat(getComputedStyle(viewport).top)}`,
         end: () => `+=${story.offsetHeight - viewport.offsetHeight}`,
-        animation: time, scrub: true,
-        onUpdate: ({ progress }) => {
-          const position = progress * marker[last]
-          setActiveBeat(marker.reduce((beat, point, index) => position >= point - (index === last ? .36 : .37) ? index : beat, 0))
-        },
+        animation: time, scrub: .32,
       })
       const picture = query('.scene-window')[0]
       const horizontal = gsap.quickTo(picture, 'x', { duration: .55, ease: 'power2.out' })
       const vertical = gsap.quickTo(picture, 'y', { duration: .55, ease: 'power2.out' })
-      const foreground = gsap.quickTo(query('.scene-foreground')[0], '--pointer-depth', { duration: .55, ease: 'power2.out' })
       function move(event: PointerEvent) {
         if (event.pointerType !== 'mouse') return
         horizontal((event.clientX / window.innerWidth - .5) * 20)
         vertical((event.clientY / window.innerHeight - .5) * 14)
-        foreground((event.clientX / window.innerWidth - .5) * 13)
       }
-      function reset() { horizontal(0); vertical(0); foreground(0) }
+      function reset() { horizontal(0); vertical(0) }
       viewport.addEventListener('pointermove', move, { passive: true })
       viewport.addEventListener('pointerleave', reset)
       return () => {
@@ -229,9 +233,11 @@ export function Home({ onChoose }: { onChoose: (language: Language) => void }) {
       const start = window.scrollY + story.getBoundingClientRect().top - Number.parseFloat(getComputedStyle(viewport).top)
       window.scrollTo(0, start + (story.offsetHeight - viewport.offsetHeight) * marker[index] / marker[last])
       ScrollTrigger.update()
+      timeline.current?.scrollTrigger?.getTween()?.progress(1)
     } else {
       const time = timeline.current
       if (time) time.tweenTo(marker[index], { duration: .32, overwrite: true })
+      beatRef.current = index
       setActiveBeat(index)
     }
   }
@@ -255,18 +261,23 @@ export function Home({ onChoose }: { onChoose: (language: Language) => void }) {
       </header>
       <main ref={cinema} className="cinema" aria-label="The Kirana story">
         <div className="cinema-stage" ref={screen}>
-          <div className="scene-window"><ShopScene pose={reduced ? Math.min(activeBeat, 3) : 0}/></div>
+          <div className="scene-window"><ShopArtwork pose={reduced ? Math.min(activeBeat, 3) : 0}/></div>
           <div className="scene-scrim" aria-hidden="true"/>
           <div className="scene-overlay">
-            <div key={activeBeat} className="scene-caption">
-              {activeBeat < 4 ? <BeatCopy index={activeBeat}/> : <Brand/>}
-              {activeBeat === last && <div id="language" ref={language} tabIndex={-1} className="scene-language" aria-labelledby="language-title">
+            {beats.map((beat, index) => <div key={beat.name} className="scene-caption"
+              data-active={activeBeat === index} inert={activeBeat !== index} aria-hidden={activeBeat !== index}>
+              <BeatCopy index={index}/>
+            </div>)}
+            <div className="scene-caption" data-active={activeBeat >= 4} inert={activeBeat < 4} aria-hidden={activeBeat < 4}>
+              <Brand/>
+              <div id="language" ref={language} tabIndex={-1} className="scene-language" aria-labelledby="language-title"
+                data-active={activeBeat === last} inert={activeBeat !== last} aria-hidden={activeBeat !== last}>
                 <h2 id="language-title"><span lang="hi">अपनी भाषा चुनें</span>Choose your language</h2>
                 <div className="language-options">
                   <button lang="hi" className="button language-option" onClick={() => onChoose('hi')}>हिन्दी</button>
                   <button className="button language-option" onClick={() => onChoose('en')}>English</button>
                 </div>
-              </div>}
+              </div>
             </div>
           </div>
           <nav className="chapter-bar" aria-label="Story chapters">

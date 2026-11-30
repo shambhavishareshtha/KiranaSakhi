@@ -1,4 +1,4 @@
-import { normalize, numberFields, tokens, unitKey } from './voice-numbers.mjs'
+import { normalize, numberFields, numbers, tokens, unitKey } from './voice-numbers.mjs'
 
 const boundary = '[^\\p{L}\\p{M}\\p{N}]'
 const word = (text, pattern) => new RegExp('(?:^|' + boundary + ')(?:' + pattern + ')(?:$|' + boundary + ')', 'u').test(text)
@@ -13,7 +13,10 @@ const moneyWord = 'udhaar|udhar|उधार|credit|repayment|repay|bakaya|baaki
 const salaryWord = 'salary|salaries|tankhwa|tankhwah|vetan|तनख्वाह|तनख़्वाह|तनख्वा|वेतन|सैलरी'
 const inquiry = 'how much|how many|what|kitna|kitni|kitne|kya|कितना|कितनी|कितने|क्या|बताओ|batao'
 const completion = 'aa gayi|aa gaya|aa gyi|aagayi|aagaya|arrived|received|receive|mil gaya|मिल गया|आ गया|आ गई|आ गयी|ho gayi|ho gaya|ho gyi|हो गई|हो गयी|हो गया|completed|complete|delivered|पूरी हुई'
-const addPurchase = 'mangwana|mangwani|mangwaani|mangvaani|mangvana|mangao|मंगवानी|मँगवानी|मंगवाना|मँगवाना|मंगाओ|मँगाओ|purchase list|purchase requirement|order|buy|खरीद'
+const purchaseListWord = 'purchase list|shopping list|buying list|order list|purchase requirement|खरीदारी की सूची|खरीद की सूची|kharidne ki list|kharidari ki list'
+const addPurchase = 'mangwana|mangwani|mangwaani|mangvaani|mangvana|mangao|मंगवानी|मँगवानी|मंगवाना|मँगवाना|मंगाओ|मँगाओ|order|ordering|reorder|reordering|buy|buying|purchase|purchasing|kharidne|kharidari|खरीदारी|खरीदना|खरीद'
+const addToList = 'add|put|include|daal|dal|जोड़|जोड़ो|डाल|डालो'
+const replenish = 'restock|restocking|refill|refilling|replenish'
 const repaymentWord = 'repayment|repay|paid back|gave back|paid me|returned|wapas|waapas|वापस|चुकाए|चुकाया|repaid'
 const payWord = 'paid|payment|pay|de diye|diye|de diya|दिए|दे दिए|दे दिये|भुगतान'
 const stockWord = 'stock|inventory|स्टॉक'
@@ -26,7 +29,7 @@ const writeWord = 'write|add|record|note|likh|likho|likhna|लिख|लिख�
 export const intents = ['purchase','stock','receive','purchaseList','stockQuery','credit','repayment','balance',
   'delivery','complete','attendance','settings','payment','salaryQuery','absenceQuery','customer','undo']
 
-function classify(text) {
+function classify(text, hasProductContext) {
   const has = (pattern) => word(text, pattern)
   if (has('undo|revert|वापस लो|पूर्ववत')) return 'undo'
   if (has('add customer|add a customer|new customer|naya customer|naya grahak|नया ग्राहक|ग्राहक जोड़ो')) return 'customer'
@@ -44,8 +47,20 @@ function classify(text) {
     if (has('bakaya|baaki|baki|balance|बकाया|बाकी')) return 'debtMeaning'
     return 'credit'
   }
-  if (has(addPurchase)) return has(inquiry) ? 'purchaseList' : 'purchase'
-  if (has(stockWord) || has('left|remaining|bacha|bachi|बचा|बची')) {
+  const stock = has(stockWord)
+  const listDestination = has('(?:to|on|into) (?:(?:the|my|our|a) )?list|list mein|सूची में')
+  const adding = has(addToList)
+  const listRequest = has(purchaseListWord) || (listDestination && adding && hasProductContext())
+  const buying = has(addPurchase)
+  const restocking = has(replenish)
+  if (listRequest || buying || (restocking && has(inquiry))) {
+    if (has(inquiry)) return 'purchaseList'
+    if (stock && !listRequest && buying && has('or|ya|या|set|update|change|correct')) return 'purchaseOrStock'
+    return 'purchase'
+  }
+  if (!has(inquiry) && ((restocking && !has('set|update|change|correct')) ||
+    (adding && !has('set|update|change|correct') && hasProductContext()))) return 'purchaseOrStock'
+  if (stock || has('left|remaining|bacha|bachi|बचा|बची')) {
     return has(inquiry) || has('left|remaining|bacha|bachi|बचा|बची') ? 'stockQuery' : 'stock'
   }
   if (has(completion)) return 'receive'
@@ -77,7 +92,7 @@ function addressMatch(text, candidates) {
 
 const customerActions = new Set(['credit','repayment','balance','delivery','complete','debtMeaning'])
 const employeeActions = new Set(['attendance','settings','payment','salaryQuery','absenceQuery'])
-const productActions = new Set(['purchase','stock','receive','stockQuery'])
+const productActions = new Set(['purchase','stock','receive','stockQuery','purchaseOrStock'])
 const amountActions = new Set(['credit','repayment','settings','payment'])
 const monthNames = [
   'january jan जनवरी', 'february feb फ़रवरी फरवरी', 'march mar मार्च', 'april apr अप्रैल',
@@ -127,7 +142,7 @@ function fillSlots(draft, text, shop, question) {
     const amounts = facts.money.length ? facts.money : facts.loose
     if (!/(?:^|[\s₹])-\s*\d/.test(text) && amounts.length === 1 && amounts[0].value > 0) draft.amount = String(amounts[0].value)
   }
-  if (['purchase','stock','delivery'].includes(intent)) {
+  if (['purchase','stock','delivery','purchaseOrStock'].includes(intent)) {
     if (facts.quantities.length === 1) {
       const item = facts.quantities[0]
       draft.quantity = String(item.value)
@@ -195,6 +210,9 @@ function resolve(draft, shop, context) {
     ? proposal('undoVoice', { changeId: shop.voiceUndo.id }, { original: shop.voiceUndo })
     : answer('noUndo')
   if (intent === 'outgoing') return answer('outgoing')
+  if (intent === 'purchaseOrStock') {
+    return ask('purchaseOrStock', [{ id: 'purchase', label: 'purchase' }, { id: 'stock', label: 'stock' }])
+  }
   if (intent === 'customer') {
     if (!draft.name) return ask('newName')
     return proposal('customer', { name: draft.name, address: '', phone: '' }, { subject: draft.name })
@@ -313,53 +331,74 @@ export function isConfirm(raw) {
 export function isCancel(raw) {
   return /^(?:cancel(?: it)?|stop|rehne do|rahne do|रद्द(?: करो| करें)?|रहने दो|छोड़ो|chhodo)[.!। ]*$/iu.test(raw.trim())
 }
+const correctionWord = 'actually|instead|no|nahi|nahin|nhi|नहीं|नही|rather|sorry|सुधार'
+
 export function correction(raw) {
   const normalized = normalize(raw)
-  if (!word(normalized,'actually|instead|no|nahi|nahin|nhi|नहीं|नही|rather|sorry|सुधार')) return null
+  if (!word(normalized, correctionWord)) return null
   if (/(?:^|[\s₹])-\s*\d/.test(normalized)) return null
   const facts = numberFields(normalized)
   const last = facts.ordinary.at(-1)
+  const parts = tokens(normalized)
+  const spans = numbers(parts)
+  if (parts.some(({ value }, index) => !spans.some(span => index >= span.start && index < span.end) &&
+    !facts.quantities.some(quantity => index === quantity.end) &&
+    !word(value, correctionWord + '|please|make|it|just|only|i|meant|₹|rupee|rupees|rupaye|रुपये|रुपए'))) return null
   return last ? { value: String(last.value), unit: facts.quantities.find(item => item.start === last.start)?.unit, raw: normalized } : null
+}
+
+export function createReviewGate() {
+  let current = null
+  function cancel() {
+    current?.abort()
+    current = null
+  }
+  return {
+    start() { cancel(); current = new AbortController(); return current },
+    cancel,
+    accepts(attempt) { return current === attempt && !attempt.signal.aborted },
+    finish(attempt) { if (current === attempt) current = null },
+  }
 }
 
 export function interpret(raw, shop, previous = null, context = null, selection = null) {
   const text = normalize(raw)
-  const intent = classify(text)
-  const mutating = new Set(['purchase','stock','receive','credit','repayment','delivery','complete','attendance','settings','payment','customer','undo'])
-  const clauses = text.split(/\s+(?:and then|then|aur|और|फिर|and)\s+|[,;।\n]+/).map(classify).filter(value => mutating.has(value))
+  const units = shop.products.map(record => record.unit)
+  const classifyCommand = phrase => classify(phrase, () => numberFields(phrase, units).quantities.length > 0 ||
+    candidates(phrase, shop.products, 'product').length > 0)
+  const intent = classifyCommand(text)
+  const mutating = new Set(['purchase','stock','purchaseOrStock','receive','credit','repayment','delivery','complete','attendance','settings','payment','customer','undo'])
+  const clauses = text.split(/\s+(?:and then|then|aur|और|फिर|and)\s+|[,;।\n]+/).map(classifyCommand).filter(value => mutating.has(value))
   if (clauses.length > 1 && !selection) return { type: 'answer', key: 'oneAtATime', detail: {}, context: null }
-  if (previous?.type === 'proposal') {
+  if (previous?.type === 'proposal' && !intent && word(text, correctionWord)) {
     const corrected = correction(raw)
-    if (!corrected) return { ...previous, key: 'confirmOrCorrect' }
+    const unclear = { type: 'answer', key: 'correctionUnclear', detail: {}, context: null }
+    if (!corrected) return unclear
     const draft = { ...previous.draft }
-    const different = [['customer',shop.customers],['employee',shop.employees],['product',shop.products]]
-      .some(([kind, list]) => {
-        const previousId = draft[kind+'Id']
-        if (!previousId) return false
-        let matches = candidates(text, list, kind)
-        if (kind === 'customer' && matches.length > 1) {
-          const byAddress = addressMatch(text, matches)
-          if (byAddress.length) matches = byAddress
-        }
-        return matches.length > 0 && (matches.length !== 1 || matches[0].id !== previousId)
-      })
-    if (different) return { type:'answer', key:'startAgain', detail:{}, context:null }
     if (['purchase','stock','delivery'].includes(draft.intent)) {
       draft.quantity = corrected.value
       if (corrected.unit) draft.unit = corrected.unit
-    } else if (amountActions.has(draft.intent) && Number(corrected.value) > 0) draft.amount = corrected.value
-    else return { ...previous, key: 'confirmOrCorrect' }
+    } else if (amountActions.has(draft.intent) && !corrected.unit && Number(corrected.value) > 0) draft.amount = corrected.value
+    else return unclear
     return resolve(draft, shop, context)
   }
   // An explicit new instruction replaces a draft. Short slot replies keep it.
-  const continueDraft = previous?.type === 'question' && (selection || !intent ||
-    (previous.key === 'attendance' && intent === 'attendance') || previous.key === 'meaning')
+  const purchaseChoice = previous?.type === 'question' && previous.key === 'purchaseOrStock'
+  const choice = purchaseChoice && (selection ?? (
+    /^(?:the )?(?:purchase(?: list)?|shopping list|buy|order|खरीद(?:ारी)?|सूची)[.!।]?$/.test(text.trim()) ? 'purchase'
+      : /^(?:set |update )?(?:stock|inventory|स्टॉक)[.!।]?$/.test(text.trim()) ? 'stock' : null))
+  const shortReply = text.trim().replace(/[.!?।]+$/u, '')
+  const attendanceReply = previous?.key === 'attendance' && new RegExp('^(?:' + absence + '|' + present + ')$', 'u').test(shortReply)
+  const meaning = previous?.key === 'meaning' && (selection ?? (
+    /^(?:total|balance|total balance|बाकी|बकाया|कुल)$/.test(shortReply) ? 'balance'
+      : /^(?:new|add|credit|new credit|नया|जोड़ो|नया उधार)$/.test(shortReply) ? 'credit' : null))
+  const continueDraft = previous?.type === 'question' && (selection || choice || !intent || attendanceReply || meaning)
   let draft = continueDraft ? { ...previous.draft } : { intent }
   if (!draft.intent) return { type: 'unrecognized', context: null }
   const question = continueDraft ? previous.key : ''
   if (!continueDraft && !pronoun(text)) context = null
+  if (continueDraft && (choice === 'purchase' || choice === 'stock')) draft.intent = choice
   if (question === 'meaning') {
-    const meaning = selection ?? (word(text,'total|balance|बाकी|बकाया|कुल') ? 'balance' : word(text,'new|add|credit|नया|जोड़ो') ? 'credit' : null)
     if (meaning) draft.intent = meaning
   }
   if (question === 'entry' && selection) draft.entryId = selection

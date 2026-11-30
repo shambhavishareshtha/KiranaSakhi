@@ -85,7 +85,7 @@ export function unitKey(unit) {
 }
 const currency = new Set(['₹','rs','rupee','rupees','rupaye','rupay','rupayein','rupya','रुपये','रुपए','रुपया','रु'])
 const street = new Set(['gali','galli','lane','road','street','गली','मार्ग','मकान','house','plot','flat','sector','सेक्टर'])
-const imperative = new Set(['kar','karo','likh','laga','bata','de','bhej','rakh','add','कर','लिख','लगा','बता','दे','भेज'])
+const imperative = new Set(['kar','karo','likh','laga','bata','de','bhej','rakh','add','daal','dal','कर','लिख','लगा','बता','दे','भेज','जोड़','डाल'])
 export function numberFields(text, units = []) {
   const parts = tokens(text)
   const ordinary = numbers(parts).filter(n => {

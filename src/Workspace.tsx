@@ -6,6 +6,8 @@ import { Records } from './Records'
 import { useShop } from './records-api'
 import { recordsCopy } from './records-copy'
 import { VoicePanel } from './VoicePanel'
+import { useReplies } from './replies'
+import { voiceCopy } from './voice-copy'
 
 const sectionIcon: Record<Section, IconName> = {
   overview: 'home',
@@ -29,7 +31,14 @@ export function Workspace({ section, language, online, onLanguage }: {
 }) {
   const t = copy[language]
   const records = recordsCopy[language]
-  const { shop, busy, pending, reachable, message, reload, save, saveVoice, retry, voiceRetry } = useShop(online)
+  const speech = useReplies(language)
+  const resultText = (code: string) => code === 'saved' ? records.saved : code === 'uncertain' ? records.uncertain
+    : code === 'unsafeUndo' ? records.unsafeUndo : records.errors[code as keyof typeof records.errors] ?? records.validation
+  const announce = useRef<(code: string, action: string) => void>(() => {})
+  announce.current = (code, action) => speech.say(code === 'saved' && action === 'undoVoice'
+    ? voiceCopy[language].reversed : resultText(code))
+  const { shop, busy, pending, reachable, message, reload, save, saveVoice, retry, voiceRetry } =
+    useShop(online, (code, action) => announce.current(code, action))
   const main = useRef<HTMLElement>(null)
   const install = useInstallation()
   const selected = section === 'overview' ? null : t.features[section]
@@ -76,8 +85,7 @@ export function Workspace({ section, language, online, onLanguage }: {
               {records.uncertain}<button className="button outline" disabled={!online} onClick={retry}>{records.retry}</button>
             </div>}
             {(busy || message) && <p className={'record-notice surface ' + (busy || message === 'saved' ? '' : 'record-error')} role="status">
-              {busy ? records.saving : message === 'saved' ? records.saved : message === 'unsafeUndo' ? records.unsafeUndo
-                : records.errors[message as keyof typeof records.errors] ?? records.validation}
+              {busy ? records.saving : resultText(message)}
             </p>}
           </div>
           <div className="workspace-title">
@@ -86,11 +94,11 @@ export function Workspace({ section, language, online, onLanguage }: {
             <p>{selected?.detail ?? t.overviewDetail}</p>
           </div>
           <VoicePanel language={language} online={online} blocked={busy || Boolean(pending)} semanticEnabled={Boolean(shop?.semanticEnabled)}
-            refresh={reload} save={saveVoice} retryResult={voiceRetry}/>
+            refresh={reload} save={saveVoice} retryResult={voiceRetry} speech={speech}/>
           <div className="workspace-records">
             <div className="workspace-section">
               {section !== 'overview'
-                ? shop && <Records section={section} shop={shop} language={language} save={save} disabled={busy || Boolean(pending) || !online || reachable !== true}/>
+                ? shop && <Records section={section} shop={shop} language={language} save={save} announce={speech.say} disabled={busy || Boolean(pending) || !online || reachable !== true}/>
                 : <section aria-labelledby="shop-sections">
                     <h2 id="shop-sections">{t.chooseSection}</h2>
                     <div className="section-cards">

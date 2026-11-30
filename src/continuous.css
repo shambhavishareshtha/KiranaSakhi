@@ -21,7 +21,6 @@
   outline: none;
 }
 .continuous-home .scene-window::after { display: none; }
-.continuous-home .scene-foreground { --pointer-depth: 0px; translate: var(--pointer-depth) 0; }
 .continuous-home .scene-scrim {
   z-index: -1;
   position: absolute;
@@ -29,10 +28,21 @@
   background: linear-gradient(90deg, #19251f 0%, #1d2921 22%, #222b22f5 30%, #26302482 40%, #26302400 56%),
     linear-gradient(0deg, #17261eff, #17261e00 25%);
 }
-.scene-overlay { align-self: center; padding: 18px clamp(25px, 5vw, 86px); }
-.scene-caption { max-width: clamp(325px, 35vw, 505px); animation: enter-caption .24s ease-out both; }
+.scene-overlay { display: grid; align-self: center; padding: 18px clamp(25px, 5vw, 86px); }
+.scene-caption { grid-area: 1 / 1; max-width: clamp(325px, 35vw, 505px); }
+.scene-caption, .scene-language {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity .24s ease, transform .3s ease, visibility 0s linear .3s;
+}
+.scene-caption[data-active="true"], .scene-language[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
 @media (min-width: 960px) { .scene-overlay { min-height: min(450px, calc(100svh - var(--site-header) - 62px)); } }
-@keyframes enter-caption { from { opacity: .1; } to { opacity: 1; } }
 .continuous-home .beat-copy :is(h1,h2) { font-size: clamp(3.5rem, 5.7vw, 6.7rem); line-height: .93; }
 .continuous-home .eyebrow, .continuous-home .beat-hindi, .continuous-home .demo-label { color: #f1c587; }
 .continuous-home .eyebrow > span { background-color: #d78665; }
@@ -62,6 +72,7 @@
 @media (min-width: 960px) and (min-height: 620px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .continuous-home .cinema { height: 410svh; }
   .continuous-home .cinema-stage { position: sticky; top: var(--site-header); height: calc(100svh - var(--site-header)); }
+  .continuous-home .scene-window { will-change: transform; }
 }
 @media(max-width: 759px) {
   .continuous-home .cinema-stage { grid-template-rows: minmax(250px,auto) minmax(235px,1fr) 51px; }
@@ -88,5 +99,5 @@
   .continuous-home .scroll-cue > span { height: 26px; width: 26px; }
   .scene-language { margin-top: 13px; }
 }
-@media(prefers-reduced-motion: reduce) { .scene-caption { animation: none; } }
+@media(prefers-reduced-motion: reduce) { .scene-caption, .scene-language { transition: none; } }
 

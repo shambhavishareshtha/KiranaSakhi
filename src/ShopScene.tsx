@@ -13,10 +13,6 @@ export function ShopScene({ pose = 0, compact = false }: { pose?: number; compac
         <linearGradient id={uid+'-wood'} x2="1" y2="1"><stop stopColor="#315645"/><stop offset="1" stopColor="#193b31"/></linearGradient>
         <radialGradient id={uid+'-light'}><stop stopColor="#ffcf8b" stopOpacity=".49"/><stop offset="1" stopColor="#ffcc83" stopOpacity="0"/></radialGradient>
         <radialGradient id={uid+'-shade'}><stop offset=".45" stopColor="#27170e" stopOpacity="0"/><stop offset="1" stopColor="#211911" stopOpacity=".53"/></radialGradient>
-        <pattern id={uid+'-paper'} width="181" height="127" patternUnits="userSpaceOnUse">
-          <rect width="181" height="127" filter={paint('grain')} opacity=".28"/>
-        </pattern>
-        <filter id={uid+'-grain'} x="0%" y="0%" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".61" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
         <pattern id={uid+'-rattan'} width="9" height="8" patternUnits="userSpaceOnUse"><path d="m0 0 9 7M-1 7l4 3M7-1l4 3" stroke="#532f20" strokeWidth="1" opacity=".36"/><path d="M0 4h9" stroke="#edbb76" opacity=".52"/></pattern>
         <g id={uid+'-jar'}>
           <path d="M5 9h29v7q7 5 7 13v38q0 6-7 7H6q-6 0-6-7V30q0-10 5-14Z" fill="#e2b985" opacity=".86"/>
@@ -184,7 +180,6 @@ export function ShopScene({ pose = 0, compact = false }: { pose?: number; compac
         </g></g>
       </g>
       <rect width="800" height="710" fill={paint('shade')} pointerEvents="none"/>
-      <rect width="800" height="710" fill={paint('paper')} opacity=".54" style={{mixBlendMode:'soft-light'}} pointerEvents="none"/>
     </svg>
   )
 }

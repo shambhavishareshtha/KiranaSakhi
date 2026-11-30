@@ -52,7 +52,7 @@ Use a fictional shop for these checks. Add **Sugar** and **Atta** with unit `kg`
 | Raju ko is mahine ki salary mein 5000 de diye. | Confirm the ₹5,000 payment for the current salary month. |
 | Pichhli entry undo karo. | Review the latest confirmed voice entry from this browser, then confirm the reversal. |
 
-**Read replies aloud** uses a local Hindi or Indian English voice when the browser supplies one. You can select an available voice, stop playback, or replay a reply. Replies remain visible when device speech is unavailable.
+After your first interaction, replies are spoken using an available local Hindi or Indian English voice. Select an available voice, stop playback, or replay the latest reply. Written replies remain available if the browser blocks playback or the device has no matching voice.
 
 The interpreter supports common commands, number words, and product aliases. It asks about missing fields or ambiguous records. Say saved names or their distinguishing details. For unusual names, unsupported wording, or updates with several items, use simpler commands or the manual forms. Use a date in `YYYY-MM-DD` or a month in `YYYY-MM` when a relative date would be unclear. If the unit differs from the one saved for a product, repeat the quantity in the saved unit.
 

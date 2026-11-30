@@ -385,9 +385,9 @@ img, svg { display: block; }
   transition: opacity .16s;
 }
 .liquid-cursor.cursor-visible { opacity: 1; }
-.liquid-cursor i { display: block; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: #bb624568; mix-blend-mode: multiply; filter: blur(1px); }
-.liquid-cursor i:nth-child(2) { width: 12px; height: 12px; background: #b8854157; }
-.liquid-cursor i:nth-child(3) { width: 9px; height: 9px; background: #1d5b4742; }
+.liquid-cursor i { display: block; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #bb624568 40%, transparent 75%); }
+.liquid-cursor i:nth-child(2) { width: 12px; height: 12px; background: radial-gradient(circle, #b8854157 40%, transparent 75%); }
+.liquid-cursor i:nth-child(3) { width: 9px; height: 9px; background: radial-gradient(circle, #1d5b4742 40%, transparent 75%); }
 
 .linear-story { padding: 22px var(--film-gutter) 0; }
 .linear-beat {

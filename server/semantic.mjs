@@ -13,6 +13,7 @@ const vocabulary = new Set(`
   book books booked lodge log file put post debit credit account charge chargeable tally ledger owed owe owing
   cash money balance outstanding paid settle settlement return returnable repayment received collected handed recovered
   replenish restock procurement procure source order ordering require buy purchase inventory quantity stock remaining
+  list shopping buying refill refilling reorder reordering restocking kharidne kharidari खरीदारी सूची
   arrived came delivered drop dispatch ship sent schedule take send stocked count left finished empty pending
   attendance absent absence present showed show up missed shift worker employee staff payroll salary wages due
   pay paid payment disburse monthly month months days day arrears now today yesterday tomorrow last this next
@@ -87,7 +88,8 @@ export function createSemanticInterpreter(env, request = fetch, clock = Date.now
   return {
     configured,
     async review(body, actor, read, signal) {
-      if (!configured || body.allowSemantic !== true) return { status: 'disabled' }
+      if (!configured) return { status: 'notConfigured' }
+      if (body.allowSemantic !== true) return { status: 'disabled' }
       if (!isId(actor) || !isId(body.requestId) || typeof body.text !== 'string' || !body.text.trim() || body.text.length > maxChars) {
         return { status: 'invalid' }
       }
@@ -116,7 +118,9 @@ export function createSemanticInterpreter(env, request = fetch, clock = Date.now
             response_format: { type: 'text', mime_type: 'application/json', schema },
             generation_config: { max_output_tokens: 180, ...(model === defaultModel ? { thinking_level: 'minimal' } : {}) } }),
         })
-        if (!response.ok || signal?.aborted) return { status: 'unavailable' }
+        if (signal?.aborted) return { status: 'unavailable' }
+        if (response.status === 429) return { status: 'limited' }
+        if (!response.ok) return { status: 'unavailable' }
         const result = await response.json()
         const block = result.steps?.filter(step => step.type === 'model_output').at(-1)?.content?.find(item => item.type === 'text')
         if (result.status !== 'completed' || typeof block?.text !== 'string' || block.text.length > 500) return { status: 'unavailable' }

@@ -6,7 +6,7 @@ import './records.css'
 
 type Props = { shop: Shop; language: Language; save: Save }
 type Fields = Record<string, string>
-const ValidationCopy = createContext(recordsCopy.en.validation)
+const Validation = createContext({ message: recordsCopy.en.validation, announce: (_message: string) => {} })
 const fields = (form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as Fields
 const quantity = (value: number) => String(value / 1000)
 const inputMoney = (value: number) => (value / 100).toFixed(2)
@@ -50,13 +50,14 @@ function Button({ children, onClick }: { children: ReactNode; onClick?: () => vo
 function Form({ children, button, submit, reset = true }: {
   children: ReactNode; button: string; submit: (values: Fields, form: HTMLFormElement) => Promise<boolean>; reset?: boolean
 }) {
-  const validation = useContext(ValidationCopy)
+  const { message, announce } = useContext(Validation)
   const [invalid, setInvalid] = useState(false)
   async function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     if (!form.checkValidity()) {
       setInvalid(true)
+      announce(message)
       form.querySelector<HTMLElement>(':invalid')?.focus()
       return
     }
@@ -64,7 +65,7 @@ function Form({ children, button, submit, reset = true }: {
     if (await submit(fields(form), form) && reset) form.reset()
   }
   return <form className="record-form" onSubmit={handle} noValidate>{children}
-    {invalid && <p role="alert" className="record-notice record-error">{validation}</p>}
+    {invalid && <p role="alert" className="record-notice record-error">{message}</p>}
     <div><Button>{button}</Button></div>
   </form>
 }
@@ -245,11 +246,13 @@ function Employees({ shop, language, save }: Props) {
   </>
 }
 
-export function Records({ section, disabled, ...props }: Props & { section: Exclude<Section, 'overview'>; disabled: boolean }) {
+export function Records({ section, disabled, announce, ...props }: Props & {
+  section: Exclude<Section, 'overview'>; disabled: boolean; announce: (message: string) => void
+}) {
   const render = { products: Products, customers: Customers, employees: Employees }
   const SectionRecords = render[section]
-  return <ValidationCopy.Provider value={recordsCopy[props.language].validation}>
+  return <Validation.Provider value={{ message: recordsCopy[props.language].validation, announce }}>
     <fieldset className="records" disabled={disabled}><SectionRecords {...props}/></fieldset>
-  </ValidationCopy.Provider>
+  </Validation.Provider>
 }
 
